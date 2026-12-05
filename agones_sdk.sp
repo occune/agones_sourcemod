@@ -4,6 +4,10 @@
 // Since we are using the older HTTPClient, we define a global client
 HTTPClient g_httpClient;
 
+// Track whether Ready has already been sent so we don't re-send it
+// after a map change (Agones only wants Ready once per GameServer lifetime).
+bool g_bReadySent;
+
 public Plugin myinfo =
 {
     name = "Agones Health Legacy",
@@ -19,15 +23,23 @@ public void OnPluginStart()
     // Initialize the client pointing to the Agones Sidecar
     g_httpClient = new HTTPClient("http://127.0.0.1:9358");
 
-    // Send Ready after 10 seconds
+    // Send Ready after 10 seconds (only once; guarded by g_bReadySent)
     CreateTimer(10.0, Timer_SetReady, _, TIMER_FLAG_NO_MAPCHANGE);
 
-    // Send Health every 2 seconds
-    CreateTimer(2.0, Timer_SendHealth, _, TIMER_REPEAT | TIMER_FLAG_NO_MAPCHANGE);
+    // Send Health every 2 seconds.
+    // NOTE: no TIMER_FLAG_NO_MAPCHANGE here, so the timer survives map changes
+    // and keeps pinging Agones for the lifetime of the plugin.
+    CreateTimer(2.0, Timer_SendHealth, _, TIMER_REPEAT);
 }
 
 public Action Timer_SetReady(Handle timer)
 {
+    // Only send Ready once, even if the timer fires again (e.g. after a reload)
+    if (g_bReadySent)
+        return Plugin_Stop;
+
+    g_bReadySent = true;
+
     PrintToServer("[AGONES] Sending Ready()");
 
     // In legacy RIPExt, Post takes (endpoint, data, callback)
