@@ -9,6 +9,7 @@ bool g_bAllocated = false;
 bool g_bHadPlayers = false;
 Handle g_hEmptyShutdownTimer = null;
 
+ConVar g_cvSdkPort;
 ConVar g_cvEmptyShutdownDelay;
 
 public Plugin myinfo =
@@ -16,11 +17,20 @@ public Plugin myinfo =
     name = "Agones Ephemeral SDK",
     author = "Adaptive Collaborator",
     description = "Manages Ready, Health, Allocate, and Shutdown via Agones REST API",
-    version = "2.0"
+    version = "2.1"
 };
 
 public void OnPluginStart()
 {
+    g_cvSdkPort = CreateConVar(
+        "agones_sdk_http_port",
+        "9358",
+        "Agones SDK sidecar HTTP port",
+        FCVAR_NONE,
+        true, 1.0,
+        true, 65535.0
+    );
+
     g_cvEmptyShutdownDelay = CreateConVar(
         "agones_empty_shutdown_delay",
         "120.0",
@@ -29,18 +39,10 @@ public void OnPluginStart()
         true, 10.0
     );
 
-    // Read AGONES_SDK_HTTP_PORT if set by Agones, otherwise default to 9358
-    char port[16];
-    if (GetEnvironmentVariable("AGONES_SDK_HTTP_PORT", port, sizeof(port)) == 0 || port[0] == '\0')
-    {
-        strcopy(port, sizeof(port), "9358");
-    }
+    g_cvSdkPort.AddChangeHook(OnSdkPortChanged);
 
-    char baseUrl[64];
-    Format(baseUrl, sizeof(baseUrl), "http://127.0.0.1:%s", port);
-
-    g_httpClient = new HTTPClient(baseUrl);
     g_emptyBody = new JSONObject();
+    RebuildHttpClient();
 
     // Hook match-end events for L4D2 and TF2 to trigger clean ephemeral recycle
     HookEventEx("finale_win", Event_MatchEnd, EventHookMode_PostNoCopy);
@@ -51,9 +53,26 @@ public void OnPluginStart()
     CreateTimer(2.0, Timer_SendHealth, _, TIMER_REPEAT);
 }
 
+void RebuildHttpClient()
+{
+    delete g_httpClient;
+
+    char port[16];
+    g_cvSdkPort.GetString(port, sizeof(port));
+
+    char baseUrl[64];
+    Format(baseUrl, sizeof(baseUrl), "http://127.0.0.1:%s", port);
+    g_httpClient = new HTTPClient(baseUrl);
+}
+
+public void OnSdkPortChanged(ConVar convar, const char[] oldValue, const char[] newValue)
+{
+    RebuildHttpClient();
+}
+
 public void OnMapStart()
 {
-    // Trigger Ready once the first map is actually loaded; retry until 200 OK
+    // Trigger Ready once the first map is loaded; retry until 200 OK
     if (!g_bReadyConfirmed)
     {
         CreateTimer(2.0, Timer_EnsureReady, _, TIMER_REPEAT | TIMER_FLAG_NO_MAPCHANGE);
@@ -171,11 +190,4 @@ int GetHumanCount()
             count++;
         }
     }
-    return count;
-}
-
-public void OnPluginEnd()
-{
-    delete g_httpClient;
-    delete g_emptyBody;
-}
+    return count
