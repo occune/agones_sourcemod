@@ -190,4 +190,11 @@ int GetHumanCount()
             count++;
         }
     }
-    return count
+    return count;
+}
+
+public void OnPluginEnd()
+{
+    delete g_httpClient;
+    delete g_emptyBody;
+}
