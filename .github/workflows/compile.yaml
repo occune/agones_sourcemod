@@ -18,11 +18,11 @@ jobs:
 
       - name: Download RIPExt headers
         run: |
-          # Pin to a specific release for reproducibility
           wget -q https://github.com/ErikMinekus/sm-ripext/releases/download/1.3.2/sm-ripext-1.3.2-linux.zip
           unzip -q sm-ripext-1.3.2-linux.zip -d ripext
-          # The include files live in scripting/include within the archive
-          ls ripext/scripting/include
+          RIPEXT_INC=$(find ripext -name 'ripext.inc' -printf '%h\n' | head -n1)
+          echo "RIPEXT_INC=$RIPEXT_INC" >> $GITHUB_ENV
+          ls "$RIPEXT_INC"
 
       - name: Compile plugin
-        run: spcomp -i ripext/scripting/include -o ./agones_sdk.smx ./agones_sdk.sp
+        run: spcomp -i "$RIPEXT_INC" -o ./agones_sdk.smx ./agones_sdk.sp
