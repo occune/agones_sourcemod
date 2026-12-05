@@ -26,3 +26,9 @@ jobs:
 
       - name: Compile plugin
         run: spcomp -i "$RIPEXT_INC" -o ./agones_sdk.smx ./agones_sdk.sp
+        
+      - name: Upload compiled plugin
+        uses: actions/upload-artifact@v4
+        with:
+          name: agones-sdk-plugin
+          path: ./agones_sdk.smx
