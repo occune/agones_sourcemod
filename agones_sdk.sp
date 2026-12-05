@@ -12,7 +12,7 @@ public Plugin myinfo =
 {
     name = "Agones Health Legacy",
     author = "Adaptive Collaborator",
-    description = "Agones SDK integration using legacy HTTPClient test",
+    description = "Agones SDK integration using legacy HTTPClient test test",
     version = "1.0"
 };
 
